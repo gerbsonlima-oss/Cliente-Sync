@@ -188,7 +188,7 @@ function ClientTable({ clientes, type }: { clientes: Cliente[]; type: "tb" | "en
 }
 
 export default function App() {
-  const [tab, setTab] = useState<"overview" | "temos-bolsa" | "engajji" | "config">("overview");
+  const [tab, setTab] = useState<"overview" | "temos-bolsa" | "engajji" | "importar" | "config">("overview");
   const [tbStats, setTbStats] = useState<Stats | null>(null);
   const [engStats, setEngStats] = useState<Stats | null>(null);
   const [simStatus, setSimStatus] = useState<SimStatus | null>(null);
@@ -199,6 +199,10 @@ export default function App() {
   const [importLoading, setImportLoading] = useState(false);
   const [addLoading, setAddLoading] = useState(false);
   const [msg, setMsg] = useState("");
+  const [csvData, setCsvData] = useState("");
+  const [csvDestino, setCsvDestino] = useState<"temos-bolsa" | "engajji">("temos-bolsa");
+  const [csvLoading, setCsvLoading] = useState(false);
+  const [csvResult, setCsvResult] = useState<{ inseridos?: number; total?: number; erros?: string[]; mensagem?: string; error?: string } | null>(null);
   const [configEdit, setConfigEdit] = useState({
     engajjiIntervalMinutos: 2,
     engajjiQuantidadePorLote: 15,
@@ -274,6 +278,21 @@ export default function App() {
     } finally { setAddLoading(false); }
   };
 
+  const handleImportCsv = async () => {
+    if (!csvData.trim()) { showMsg("Cole o CSV antes de importar."); return; }
+    setCsvLoading(true);
+    setCsvResult(null);
+    try {
+      const r = await postApi(`/import/${csvDestino}`, { csvData });
+      setCsvResult(r);
+      if (!r.error) await fetchAll();
+    } catch {
+      setCsvResult({ error: "Erro de conexão com a API." });
+    } finally {
+      setCsvLoading(false);
+    }
+  };
+
   const handleSaveConfig = async () => {
     try {
       await putApi("/simulation/config", configEdit);
@@ -292,6 +311,7 @@ export default function App() {
     { key: "overview", label: "Visão Geral" },
     { key: "temos-bolsa", label: "Temos Bolsa" },
     { key: "engajji", label: "Engajji" },
+    { key: "importar", label: "Importar CSV" },
     { key: "config", label: "Configurações" },
   ];
 
@@ -586,6 +606,145 @@ export default function App() {
               </div>
               <ClientTable clientes={engClientes} type="eng" />
             </div>
+          </div>
+        )}
+
+        {/* IMPORTAR CSV TAB */}
+        {!loading && tab === "importar" && (
+          <div style={{ maxWidth: 760 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, color: "#1e293b", marginBottom: 6 }}>Importar Clientes via CSV</h2>
+            <p style={{ color: "#64748b", fontSize: 14, marginBottom: 24 }}>
+              Cole um CSV com seus próprios dados de clientes para adicioná-los diretamente à base desejada.
+            </p>
+
+            {/* Destino */}
+            <div style={{ background: "white", borderRadius: 12, padding: 20, border: "1px solid #e2e8f0", marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, color: "#1e293b", marginBottom: 12 }}>1. Destino da importação</div>
+              <div style={{ display: "flex", gap: 12 }}>
+                {[
+                  { key: "temos-bolsa", label: "Temos Bolsa", color: "#3b82f6", bg: "#eff6ff" },
+                  { key: "engajji", label: "Engajji", color: "#22c55e", bg: "#f0fdf4" },
+                ].map(({ key, label, color, bg }) => (
+                  <button
+                    key={key}
+                    onClick={() => setCsvDestino(key as "temos-bolsa" | "engajji")}
+                    style={{
+                      flex: 1, padding: "14px 20px", borderRadius: 10, cursor: "pointer",
+                      border: csvDestino === key ? `2px solid ${color}` : "2px solid #e2e8f0",
+                      background: csvDestino === key ? bg : "white",
+                      color: csvDestino === key ? color : "#64748b",
+                      fontWeight: 700, fontSize: 14, transition: "all 0.15s"
+                    }}
+                  >{label}</button>
+                ))}
+              </div>
+            </div>
+
+            {/* Formato */}
+            <div style={{ background: "#fffbeb", borderRadius: 12, padding: 20, border: "1px solid #fde68a", marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, color: "#92400e", marginBottom: 8 }}>2. Formato esperado (cabeçalho obrigatório)</div>
+              <div style={{ fontFamily: "monospace", fontSize: 12, color: "#78350f", lineHeight: 1.7 }}>
+                {csvDestino === "temos-bolsa" ? (
+                  <>
+                    <div style={{ fontWeight: 700 }}>Campos obrigatórios: nome, cpf, email</div>
+                    <div>Campos opcionais: telefone, cidade, estado, cep, endereco, dataNascimento, genero, rendaMensal, statusConta, plano</div>
+                    <br />
+                    <div>nome,cpf,email,telefone,cidade,estado,plano</div>
+                    <div>João Silva,123.456.789-00,joao@email.com,(11) 91234-5678,São Paulo,SP,Premium</div>
+                    <div>Maria Santos,987.654.321-00,maria@email.com,(21) 98765-4321,Rio de Janeiro,RJ,Básico</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontWeight: 700 }}>Campos obrigatórios: nome, cpf, email</div>
+                    <div>Campos opcionais: telefone, cidade, estado, plano, planoEngajji (starter/growth/professional/enterprise), statusConta</div>
+                    <br />
+                    <div>nome,cpf,email,telefone,cidade,estado,plano,planoEngajji</div>
+                    <div>João Silva,123.456.789-00,joao@email.com,(11) 91234-5678,São Paulo,SP,Premium,professional</div>
+                    <div>Maria Santos,987.654.321-00,maria@email.com,(21) 98765-4321,Rio de Janeiro,RJ,Básico,starter</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Textarea */}
+            <div style={{ background: "white", borderRadius: 12, padding: 20, border: "1px solid #e2e8f0", marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, color: "#1e293b", marginBottom: 10 }}>3. Cole o CSV aqui</div>
+              <textarea
+                value={csvData}
+                onChange={e => { setCsvData(e.target.value); setCsvResult(null); }}
+                placeholder={`nome,cpf,email,telefone,cidade,estado,plano\nJoão Silva,123.456.789-00,joao@email.com,(11) 91234-5678,São Paulo,SP,Premium`}
+                rows={12}
+                style={{
+                  width: "100%", fontFamily: "monospace", fontSize: 13, padding: "12px 14px",
+                  border: "1px solid #d1d5db", borderRadius: 8, resize: "vertical", outline: "none",
+                  color: "#1e293b", lineHeight: 1.6, boxSizing: "border-box",
+                  background: "#fafafa"
+                }}
+              />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, gap: 12 }}>
+                <button
+                  onClick={() => { setCsvData(""); setCsvResult(null); }}
+                  style={{
+                    background: "none", border: "1px solid #e2e8f0", color: "#64748b",
+                    borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer"
+                  }}
+                >Limpar</button>
+                <button
+                  onClick={handleImportCsv}
+                  disabled={csvLoading || !csvData.trim()}
+                  style={{
+                    background: csvDestino === "temos-bolsa" ? "#3b82f6" : "#22c55e",
+                    color: "white", border: "none", borderRadius: 8,
+                    padding: "10px 28px", fontSize: 14, fontWeight: 700,
+                    cursor: csvLoading || !csvData.trim() ? "not-allowed" : "pointer",
+                    opacity: csvLoading || !csvData.trim() ? 0.6 : 1
+                  }}
+                >
+                  {csvLoading ? "Importando..." : `↑ Importar para ${csvDestino === "temos-bolsa" ? "Temos Bolsa" : "Engajji"}`}
+                </button>
+              </div>
+            </div>
+
+            {/* Resultado */}
+            {csvResult && (
+              <div style={{
+                borderRadius: 12, padding: 20, border: "1px solid",
+                borderColor: csvResult.error ? "#fecaca" : "#bbf7d0",
+                background: csvResult.error ? "#fef2f2" : "#f0fdf4"
+              }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10, color: csvResult.error ? "#dc2626" : "#16a34a" }}>
+                  {csvResult.error ? "Erro na importação" : "Importação concluída!"}
+                </div>
+                {csvResult.error ? (
+                  <div style={{ color: "#dc2626", fontSize: 13 }}>{csvResult.error}</div>
+                ) : (
+                  <>
+                    <div style={{ display: "flex", gap: 24, marginBottom: 12 }}>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 28, fontWeight: 700, color: "#16a34a" }}>{csvResult.inseridos}</div>
+                        <div style={{ fontSize: 12, color: "#64748b" }}>inseridos</div>
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 28, fontWeight: 700, color: "#f59e0b" }}>{(csvResult.total ?? 0) - (csvResult.inseridos ?? 0)}</div>
+                        <div style={{ fontSize: 12, color: "#64748b" }}>ignorados (duplicados ou inválidos)</div>
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 28, fontWeight: 700, color: "#64748b" }}>{csvResult.total}</div>
+                        <div style={{ fontSize: 12, color: "#64748b" }}>total no CSV</div>
+                      </div>
+                    </div>
+                    {(csvResult.erros ?? []).length > 0 && (
+                      <div style={{ borderTop: "1px solid #bbf7d0", paddingTop: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 6 }}>Detalhes dos erros:</div>
+                        {(csvResult.erros ?? []).map((e, i) => (
+                          <div key={i} style={{ fontSize: 12, color: "#ef4444", fontFamily: "monospace" }}>{e}</div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
         )}
 

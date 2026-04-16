@@ -35,4 +35,3 @@ externalPort = 3000
 
 [userenv.shared]
 API_KEY = "81eca8368f2ea9498bd7f0bb1bd9ae53687d3e7fdca9ce4758fb94111316c182"
-VITE_API_KEY = "81eca8368f2ea9498bd7f0bb1bd9ae53687d3e7fdca9ce4758fb94111316c182"
