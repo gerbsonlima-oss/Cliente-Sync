@@ -3,6 +3,13 @@ import { useState, useEffect, useCallback } from "react";
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const API_BASE = `${BASE_URL}/api`;
 
+function downloadCSV(path: string, filename: string) {
+  const a = document.createElement("a");
+  a.href = `${API_BASE}${path}`;
+  a.download = filename;
+  a.click();
+}
+
 function fetchApi(path: string) {
   return fetch(`${API_BASE}${path}`).then(r => r.json());
 }
@@ -462,17 +469,26 @@ export default function App() {
               <h2 style={{ fontSize: 20, fontWeight: 700, color: "#1e293b" }}>
                 Base Temos Bolsa — {tbStats?.totalClientes.toLocaleString("pt-BR")} clientes
               </h2>
-              <button
-                onClick={handleAdd}
-                disabled={addLoading}
-                style={{
-                  background: "#3b82f6", color: "white", border: "none",
-                  borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 600,
-                  cursor: addLoading ? "not-allowed" : "pointer", opacity: addLoading ? 0.7 : 1
-                }}
-              >
-                {addLoading ? "Adicionando..." : "+ Adicionar 10 Clientes"}
-              </button>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  onClick={() => downloadCSV("/export/temos-bolsa", `temos-bolsa-${new Date().toISOString().slice(0,10)}.csv`)}
+                  style={{
+                    background: "#f0fdf4", color: "#16a34a", border: "1px solid #bbf7d0",
+                    borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer"
+                  }}
+                >⬇ Exportar CSV</button>
+                <button
+                  onClick={handleAdd}
+                  disabled={addLoading}
+                  style={{
+                    background: "#3b82f6", color: "white", border: "none",
+                    borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 600,
+                    cursor: addLoading ? "not-allowed" : "pointer", opacity: addLoading ? 0.7 : 1
+                  }}
+                >
+                  {addLoading ? "Adicionando..." : "+ Adicionar 10 Clientes"}
+                </button>
+              </div>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 20 }}>
@@ -507,6 +523,13 @@ export default function App() {
                 Base Engajji — {engStats?.totalClientes.toLocaleString("pt-BR")} clientes
               </h2>
               <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  onClick={() => downloadCSV("/export/engajji", `engajji-${new Date().toISOString().slice(0,10)}.csv`)}
+                  style={{
+                    background: "#f0fdf4", color: "#16a34a", border: "1px solid #bbf7d0",
+                    borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer"
+                  }}
+                >⬇ Exportar CSV</button>
                 <button
                   onClick={handleImport}
                   disabled={importLoading}
