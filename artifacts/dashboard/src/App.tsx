@@ -2,22 +2,28 @@ import { useState, useEffect, useCallback } from "react";
 
 const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 const API_BASE = `${BASE_URL}/api`;
+const API_KEY = import.meta.env.VITE_API_KEY ?? "";
+
+const authHeaders = (): Record<string, string> =>
+  API_KEY ? { "X-API-Key": API_KEY } : {};
 
 function downloadCSV(path: string, filename: string) {
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `${API_BASE}${path}${API_KEY ? `${sep}api_key=${API_KEY}` : ""}`;
   const a = document.createElement("a");
-  a.href = `${API_BASE}${path}`;
+  a.href = url;
   a.download = filename;
   a.click();
 }
 
 function fetchApi(path: string) {
-  return fetch(`${API_BASE}${path}`).then(r => r.json());
+  return fetch(`${API_BASE}${path}`, { headers: authHeaders() }).then(r => r.json());
 }
 
 function postApi(path: string, body?: object) {
   return fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: body ? JSON.stringify(body) : undefined,
   }).then(r => r.json());
 }
@@ -25,7 +31,7 @@ function postApi(path: string, body?: object) {
 function putApi(path: string, body: object) {
   return fetch(`${API_BASE}${path}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify(body),
   }).then(r => r.json());
 }
@@ -632,21 +638,66 @@ export default function App() {
               >Salvar Configuração</button>
             </div>
 
-            <div style={{ marginTop: 20, background: "#fffbeb", borderRadius: 12, padding: 16, border: "1px solid #fcd34d" }}>
-              <div style={{ fontWeight: 600, color: "#92400e", marginBottom: 8 }}>Endpoints da API</div>
-              {[
-                "GET /api/temos-bolsa/clientes?page=1&limit=50",
-                "GET /api/temos-bolsa/stats",
-                "POST /api/temos-bolsa/adicionar  { quantidade: N }",
-                "GET /api/engajji/clientes?page=1&limit=50",
-                "GET /api/engajji/stats",
-                "POST /api/engajji/importar  { quantidade: N }",
-                "POST /api/engajji/reset",
-                "GET /api/simulation/status",
-                "PUT /api/simulation/config",
-              ].map(e => (
-                <div key={e} style={{ fontFamily: "monospace", fontSize: 12, color: "#78350f", padding: "3px 0" }}>{e}</div>
-              ))}
+            <div style={{ marginTop: 20, background: "#eff6ff", borderRadius: 12, padding: 20, border: "1px solid #bfdbfe" }}>
+              <div style={{ fontWeight: 700, color: "#1e40af", marginBottom: 12, fontSize: 15 }}>Credenciais de Acesso à API</div>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 12, color: "#3b82f6", fontWeight: 600, marginBottom: 4 }}>BASE URL</div>
+                <div style={{
+                  fontFamily: "monospace", fontSize: 13, background: "white",
+                  padding: "8px 12px", borderRadius: 6, border: "1px solid #bfdbfe", color: "#1e293b",
+                  wordBreak: "break-all"
+                }}>{window.location.origin}/api</div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 12, color: "#3b82f6", fontWeight: 600, marginBottom: 4 }}>API KEY</div>
+                <div style={{
+                  fontFamily: "monospace", fontSize: 13, background: "white",
+                  padding: "8px 12px", borderRadius: 6, border: "1px solid #bfdbfe", color: "#1e293b",
+                  wordBreak: "break-all"
+                }}>{API_KEY || "(ver variável de ambiente API_KEY)"}</div>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 12, color: "#3b82f6", fontWeight: 600, marginBottom: 6 }}>COMO USAR (escolha um método)</div>
+                {[
+                  "Header:  X-API-Key: <sua-chave>",
+                  "Header:  Authorization: Bearer <sua-chave>",
+                  "Query:   ?api_key=<sua-chave>",
+                ].map(e => (
+                  <div key={e} style={{ fontFamily: "monospace", fontSize: 12, color: "#1e40af", padding: "3px 0" }}>{e}</div>
+                ))}
+              </div>
+
+              <div style={{ borderTop: "1px solid #bfdbfe", paddingTop: 12 }}>
+                <div style={{ fontSize: 12, color: "#3b82f6", fontWeight: 600, marginBottom: 6 }}>ENDPOINTS DISPONÍVEIS</div>
+                {[
+                  "GET  /api/temos-bolsa/clientes?page=1&limit=50",
+                  "GET  /api/temos-bolsa/clientes/:id",
+                  "GET  /api/temos-bolsa/stats",
+                  "POST /api/temos-bolsa/adicionar  { \"quantidade\": N }",
+                  "GET  /api/export/temos-bolsa  → download CSV",
+                  "",
+                  "GET  /api/engajji/clientes?page=1&limit=50",
+                  "GET  /api/engajji/clientes/:id",
+                  "GET  /api/engajji/stats",
+                  "POST /api/engajji/importar  { \"quantidade\": N }",
+                  "POST /api/engajji/reset",
+                  "GET  /api/export/engajji  → download CSV",
+                  "",
+                  "GET  /api/simulation/status",
+                  "PUT  /api/simulation/config",
+                  "GET  /api/healthz  (sem autenticação)",
+                ].map((e, i) => (
+                  <div key={i} style={{
+                    fontFamily: "monospace", fontSize: 12,
+                    color: e === "" ? "transparent" : "#1e40af",
+                    padding: "2px 0",
+                    height: e === "" ? 8 : undefined
+                  }}>{e}</div>
+                ))}
+              </div>
             </div>
           </div>
         )}
