@@ -1,5 +1,5 @@
 import { db, temosBolsaClientesTable, engajjiClientesTable, simulationConfigTable } from "@workspace/db";
-import { notInArray, sql, count } from "drizzle-orm";
+import { sql, count } from "drizzle-orm";
 import { gerarCliente, gerarClienteEngajji } from "../data/brasileiros";
 import { logger } from "../lib/logger";
 
@@ -65,18 +65,20 @@ async function updateCounts(): Promise<void> {
 async function runEngajjiImport(): Promise<void> {
   if (!status.ativa) return;
   try {
-    const jaImportados = await db.select({ id: engajjiClientesTable.temosBolsaId }).from(engajjiClientesTable);
-    const idsImportados = jaImportados.map(r => r.temosBolsaId);
+    const result = await db.execute(sql`
+      SELECT tb.*
+      FROM temos_bolsa_clientes tb
+      WHERE tb.id NOT IN (
+        SELECT temos_bolsa_id FROM engajji_clientes WHERE temos_bolsa_id > 0
+      )
+      ORDER BY RANDOM()
+      LIMIT ${status.engajjiQuantidadePorLote}
+    `);
 
-    let candidatos;
-    if (idsImportados.length === 0) {
-      candidatos = await db.select().from(temosBolsaClientesTable)
-        .orderBy(sql`RANDOM()`).limit(status.engajjiQuantidadePorLote);
-    } else {
-      candidatos = await db.select().from(temosBolsaClientesTable)
-        .where(notInArray(temosBolsaClientesTable.id, idsImportados))
-        .orderBy(sql`RANDOM()`).limit(status.engajjiQuantidadePorLote);
-    }
+    const candidatos = result.rows as Array<{
+      id: number; nome: string; cpf: string; email: string; telefone: string;
+      cidade: string; estado: string; plano: string;
+    }>;
 
     if (candidatos.length > 0) {
       const novos = candidatos.map(c => gerarClienteEngajji(c));

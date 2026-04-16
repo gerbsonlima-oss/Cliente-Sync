@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, engajjiClientesTable, temosBolsaClientesTable, simulationConfigTable } from "@workspace/db";
-import { eq, count, desc, notInArray, sql } from "drizzle-orm";
+import { eq, count, desc, sql } from "drizzle-orm";
 import { gerarClienteEngajji } from "../data/brasileiros";
 
 const router: IRouter = Router();
@@ -86,18 +86,20 @@ router.post("/engajji/importar", async (req, res) => {
   try {
     const quantidade = Math.min(parseInt(String(req.body.quantidade ?? "10")), 200);
 
-    const jaImportados = await db.select({ id: engajjiClientesTable.temosBolsaId }).from(engajjiClientesTable);
-    const idsImportados = jaImportados.map(r => r.temosBolsaId);
+    const result = await db.execute(sql`
+      SELECT tb.*
+      FROM temos_bolsa_clientes tb
+      WHERE tb.id NOT IN (
+        SELECT temos_bolsa_id FROM engajji_clientes WHERE temos_bolsa_id > 0
+      )
+      ORDER BY RANDOM()
+      LIMIT ${quantidade}
+    `);
 
-    let candidatos;
-    if (idsImportados.length === 0) {
-      candidatos = await db.select().from(temosBolsaClientesTable)
-        .orderBy(sql`RANDOM()`).limit(quantidade);
-    } else {
-      candidatos = await db.select().from(temosBolsaClientesTable)
-        .where(notInArray(temosBolsaClientesTable.id, idsImportados))
-        .orderBy(sql`RANDOM()`).limit(quantidade);
-    }
+    const candidatos = result.rows as Array<{
+      id: number; nome: string; cpf: string; email: string; telefone: string;
+      cidade: string; estado: string; plano: string;
+    }>;
 
     if (candidatos.length === 0) {
       return res.json({ mensagem: "Todos os clientes do Temos Bolsa já foram importados", inseridos: 0 });
